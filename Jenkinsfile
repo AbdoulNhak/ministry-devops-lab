@@ -17,10 +17,15 @@ pipeline {
     }
 
     stages {
+
         stage('Checkout') {
             steps {
                 checkout scm
-                sh 'rm -rf security-reports && mkdir -p security-reports'
+
+                sh '''
+                    rm -rf security-reports
+                    mkdir -p security-reports
+                '''
             }
         }
 
@@ -45,9 +50,25 @@ pipeline {
 
         stage('Source Security Scan') {
             steps {
-                sh 'trivy fs --scanners secret --skip-dirs .git --skip-dirs security-reports --format table --exitcode 1 .'
+                sh '''
+                    trivy fs \
+                        --scanners secret \
+                        --skip-dirs .git \
+                        --skip-dirs security-reports \
+                        --format table \
+                        --exit-code 1 \
+                        .
+                '''
 
-                sh 'trivy config --skip-dirs .git --skip-dirs security-reports --format json --exit-code 0 --output security-reports/config.json .'
+                sh '''
+                    trivy config \
+                        --skip-dirs .git \
+                        --skip-dirs security-reports \
+                        --format json \
+                        --exit-code 0 \
+                        --output security-reports/config.json \
+                        .
+                '''
             }
         }
 
@@ -59,23 +80,45 @@ pipeline {
 
         stage('Image Vulnerability Scan') {
             steps {
-                sh 'trivy image --image-src docker --scanners vuln --format json --exit-code 0 --output securityreports/vulnerabilities.json "$IMAGE_NAME"'
+                sh '''
+                    trivy image \
+                        --image-src docker \
+                        --scanners vuln \
+                        --format json \
+                        --exit-code 0 \
+                        --output security-reports/vulnerabilities.json \
+                        "$IMAGE_NAME"
+                '''
             }
         }
 
         stage('SBOM Generation') {
             steps {
-                sh 'trivy image --image-src docker --format cyclonedx --output security-reports/sbom.cdx.json "$IMAGE_NAME"'
+                sh '''
+                    trivy image \
+                        --image-src docker \
+                        --format cyclonedx \
+                        --output security-reports/sbom.cdx.json \
+                        "$IMAGE_NAME"
 
-                sh 'jq empty security-reports/sbom.cdx.json'
+                    jq empty security-reports/sbom.cdx.json
+                '''
             }
         }
 
         stage('Security Gate') {
             steps {
-                sh 'echo "Security threshold: $SECURITY_THRESHOLD"'
+                sh '''
+                    echo "Security threshold: $SECURITY_THRESHOLD"
 
-                sh 'trivy image --image-src docker --scanners vuln --severity "$SECURITY_THRESHOLD" --format table --exit-code 1 "$IMAGE_NAME"'
+                    trivy image \
+                        --image-src docker \
+                        --scanners vuln \
+                        --severity "$SECURITY_THRESHOLD" \
+                        --format table \
+                        --exit-code 1 \
+                        "$IMAGE_NAME"
+                '''
             }
         }
     }
