@@ -11,3 +11,6 @@ resources:
 
 image:
   tag: "cr001-c155e78"
+
+image:
+  tag: "cr001-c155e78"
